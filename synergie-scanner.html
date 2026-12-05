@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synergie-Scanner</title>
+<style>
+/* VOICE: kompaktes Werkzeug für Commander-Spieler · IDEA: Deckbox mit Kartenregister · PICTURE: das Kartenraster selbst
+   COLOUR: Friedhofsschwarz, Fäulnisgrün als Akzent · TYPE: System-Sans · LAYOUT: eine Spalte, Kartenraster, Bottom-Sheet */
+:root{--bg:#111013;--panel:#1b1920;--panel2:#242129;--line:#322e39;--ink:#ece8f1;--mute:#a19aad;--acc:#8fd16a;--acc2:#c3a3ff;--warn:#ffb36b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1100px;margin:0 auto;padding:20px max(4vw,14px) 60px}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0 0 4px}
+h2{font-size:20px;margin:28px 0 10px}
+.sub{color:var(--mute);margin:0 0 18px}
+textarea{width:100%;min-height:200px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;font:15px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:center}
+button{font:inherit;cursor:pointer}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
+.btn.main{background:var(--acc);color:#10200a;border-color:var(--acc);font-weight:700}
+.btn:focus-visible,.card:focus-visible,.chip:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+#status{color:var(--mute);font-size:15px}
+#status.err{color:var(--warn)}
+.hidden{display:none!important}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:14px}
+.chip.on{background:var(--acc2);color:#1a1027;border-color:var(--acc2)}
+.chip b{font-weight:700;opacity:.7;margin-left:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+.card{position:relative;padding:0;border:0;background:none;color:var(--ink);text-align:left;transition:opacity .15s}
+.card img{width:100%;aspect-ratio:488/680;border-radius:5%/3.6%;display:block;background:var(--panel2)}
+.card span{display:block;font-size:13px;line-height:1.25;margin-top:4px}
+.card .n{position:absolute;top:6px;right:6px;background:var(--acc);color:#10200a;font-weight:800;font-size:13px;border-radius:999px;padding:1px 8px;margin:0}
+.card.dim{opacity:.18}
+.cmd{display:flex;gap:16px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.cmd .card{width:130px;flex:none}
+.cmd p{margin:4px 0;color:var(--mute);font-size:15px}
+.engine{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+.miss{color:var(--warn);font-size:14px;margin-top:8px}
+/* Bottom-Sheet */
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+#sheet{background:var(--panel);width:100%;max-width:760px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px max(4vw,16px) 40px;border:1px solid var(--line)}
+@media(min-width:800px){#ov{align-items:center}#sheet{border-radius:18px;max-height:88vh}}
+.top{display:flex;gap:16px;align-items:flex-start}
+.top img{width:150px;flex:none;border-radius:5%/3.6%}
+.top h3{margin:0 0 4px;font-size:22px;line-height:1.15}
+.top .t{color:var(--mute);font-size:14px;margin:0 0 8px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);margin:0 4px 4px 0}
+.close{position:sticky;top:0;float:right;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:22px;line-height:1;z-index:2}
+.oracle{white-space:pre-line;font-size:14px;color:var(--mute);background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:12px}
+details{border-top:1px solid var(--line);padding:10px 0}
+summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;gap:8px}
+summary .c{color:var(--acc);font-weight:800}
+.p{display:flex;gap:10px;align-items:center;padding:6px 0;width:100%;background:none;border:0;color:var(--ink);text-align:left}
+.p img{width:44px;border-radius:4px;flex:none}
+.p small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.p.cmdp{background:rgba(143,209,106,.08);border-radius:8px;padding:6px}
+.none{color:var(--mute)}
+.th{font-size:12px;font-weight:700;color:var(--mute);margin:10px 0 2px;letter-spacing:.02em}
+.card .cb{position:absolute;top:6px;left:6px;background:var(--acc2);color:#1a1027;font-weight:800;font-size:11px;border-radius:999px;padding:1px 7px;margin:0}
+.combo{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.combo summary{display:block}
+.thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.thumbs img{width:52px;border-radius:4px}
+.thumbs .mis{display:flex;align-items:center;width:52px;aspect-ratio:488/680;border:1px dashed var(--warn);border-radius:4px;font-size:10px;line-height:1.15;padding:3px;color:var(--warn);font-weight:600}
+.cname{display:block;font-weight:700;line-height:1.3}
+.combo summary small{display:block;color:var(--acc);font-weight:600;font-size:13px;margin-top:2px}
+.lbl{font-size:13px;color:var(--mute);margin:12px 0 0;font-weight:700}
+.warn{color:var(--warn);font-size:14px;margin:8px 0 0}
+.combo a{display:inline-block;margin-top:10px;color:var(--acc2);font-size:14px}
+#sheet .combo{background:var(--bg)}
+.chk{border-top:1px solid var(--line);padding:10px 0}
+.chk summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.cl{font-weight:700}.cv{font-weight:800;text-align:right;white-space:nowrap}.cv small{color:var(--mute);font-weight:500}
+.bar{grid-column:1/-1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.cs{grid-column:1/-1;font-size:13px;color:var(--acc)}
+.chk.low .bar i{background:var(--warn)}.chk.low .cs{color:var(--warn)}
+.chk.high .bar i{background:var(--acc2)}.chk.high .cs{color:var(--acc2)}
+.nms{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px}
+.nm{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);min-height:32px;display:inline-flex;align-items:center}
+.tag.fn{border-color:var(--acc);color:var(--acc)}
+
+.ty{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;border-top:1px solid var(--line);padding:10px 0;align-items:center}
+.ty.subrow{padding-left:16px}.ty.subrow .cl{font-weight:500;color:var(--mute)}
+.bar2{grid-column:1/-1;display:grid;gap:3px}.bar2 i{display:block;height:7px;border-radius:99px;background:var(--acc);min-width:2px}.bar2 i.av{background:#6b6577}
+.d{font-weight:800;color:var(--mute);margin-left:6px;display:inline-block;min-width:2.2em;text-align:right}.d.up{color:var(--acc2)}.d.down{color:var(--warn)}
+.lg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-bottom:4px}.lg i{display:inline-block;width:14px;height:7px;border-radius:9px;background:var(--acc);margin-right:6px;vertical-align:middle}.lg i.av{background:#6b6577}
+#avg a{display:inline-block;margin-top:8px;color:var(--acc2);font-size:14px}
+
+.tabs{display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;margin:0 0 18px;max-width:420px}
+.tab{flex:1;min-height:42px;border:0;border-radius:9px;background:none;color:var(--mute);font-weight:700}
+.tab.on{background:var(--acc);color:#10200a}
+.inp{flex:1 1 220px;min-height:44px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px}
+.bhead{display:flex;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.bhead img{width:90px;border-radius:5%/3.6%;flex:none}
+.bhead h2{margin:0}.bhead p{margin:2px 0;color:var(--mute);font-size:14px}
+.prog{height:10px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--acc)}
+.sug{padding-top:6px}
+.sr{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.sr:last-child{border:0}
+.sr img{width:44px;border-radius:4px;flex:none}
+.sn{flex:1;font-size:15px;line-height:1.3}.sn small{display:block;color:var(--mute);font-size:13px}
+.sn em{font-style:normal;color:var(--acc2)}
+.add,.rm,.bm{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:20px;line-height:1}
+.add{background:var(--acc);color:#10200a;border-color:var(--acc);font-weight:800}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 18px}
+.dr{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);font-size:15px}
+.dr span{flex:1}.dr .rm,.dr .bm{width:34px;height:34px;font-size:17px}
+.dh{font-size:16px;margin:16px 0 4px}
+#bExport{min-height:160px;margin-top:10px}
+
+[data-z]{cursor:zoom-in}
+.dr span[data-z]{text-decoration:underline dotted var(--mute);text-underline-offset:3px}
+#lb{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px 16px}
+#lb img{max-width:min(92vw,488px);max-height:76vh;width:auto;height:auto;border-radius:4.75%/3.5%;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#lb .lbbar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+#lb .lbname{color:var(--ink);font-weight:700;text-align:center}
+#lb a{color:var(--acc2);font-size:14px;align-self:center}
+#lb .close{position:absolute;top:14px;right:14px;float:none}
+#swap{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px}
+#swap .p{border-bottom:1px solid var(--line);padding:8px 0}#swap .p:last-child{border:0}
+.combo{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.combo summary{display:block;font-weight:600;line-height:1.35}
+.combo .names{display:block}
+.combo .miss1{color:var(--warn)}
+.prod{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.prod span{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(195,163,255,.15);color:var(--acc2)}
+.cbody{font-size:14px;color:var(--mute);margin-top:8px}
+.cbody h4{color:var(--ink);font-size:14px;margin:12px 0 4px}
+.cbody p{white-space:pre-line;margin:0}
+.crow{display:flex;flex-wrap:wrap;gap:8px}
+.crow .card{width:70px}
+.crow .card span{font-size:11px}
+.crow .card .n{display:none}
+.cbody a{color:var(--acc)}
+.card.isc img{outline:3px solid var(--acc2);outline-offset:-3px}
+.card .cb{position:absolute;top:6px;left:6px;background:var(--acc2);color:#1a1027;font-weight:800;font-size:12px;border-radius:999px;padding:1px 7px;margin:0}
+.note{font-size:14px;color:var(--mute)}
+@media(max-width:520px){.top img{width:110px}.cmd .card{width:100px}.grid,.engine{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Synergie-Scanner</h1>
+  <p class="sub">Decklist einfügen, analysieren, Karte antippen – und sehen, mit welchen Karten im Deck sie zusammenspielt.</p>
+
+  <nav class="tabs"><button class="tab on" data-t="scan">Scanner</button><button class="tab" data-t="build">Deck bauen</button></nav>
+  <div id="tabScan">
+  <section id="inp">
+    <textarea id="list" spellcheck="false" aria-label="Decklist">// Commander
+1 Wilhelt, the Rotcleaver
+
+// Kreaturen (34)
+1 Gisa and Geralf
+1 Diregraf Captain
+1 Lord of the Accursed
+1 Cemetery Reaper
+1 Champion of the Perished
+1 Bladestitched Skaab
+1 Gleaming Overseer
+1 Liliana's Devotee
+1 Vengeful Dead
+1 Midnight Reaper
+1 Persistent Specimen
+1 Stitcher's Supplier
+1 Undead Butler
+1 Archghoul of Thraben
+1 Maalfeld Twins
+1 Diregraf Horde
+1 Fleshbag Marauder
+1 Undead Augur
+1 Spark Reaper
+1 Scourge of Nel Toth
+1 Gray Merchant of Asphodel
+1 Noxious Ghoul
+1 Geralf's Mindcrusher
+1 Liliana's Standard Bearer
+1 Ravenous Chupacabra
+1 Overseer of the Damned
+1 Carrion Feeder
+1 Grimgrin, Corpse-Born
+1 Headless Rider
+1 Jadar, Ghoulcaller of Nephalia
+1 Ghoulcaller Gisa
+1 Death Baron
+1 Undead Warchief
+1 Poppet Stitcher
+
+// Planeswalker (3)
+1 Liliana, Dreadhorde General
+1 Liliana, Untouched by Death
+1 Liliana, Death's Majesty
+
+// Verzauberungen (5)
+1 Ghoulish Procession
+1 Phyrexian Arena
+1 Vampiric Rites
+1 Open the Graves
+1 Rooftop Storm
+
+// Spontanzauber & Hexereien (15)
+1 Army of the Damned
+1 Sign in Blood
+1 Deadly Dispute
+1 Village Rites
+1 Distant Melody
+1 Undying Malice
+1 Lazotep Plating
+1 Murder
+1 Go for the Throat
+1 Infernal Grasp
+1 Feed the Swarm
+1 Crippling Fear
+1 Power Word Kill
+1 Eaten Alive
+1 Counterspell
+
+// Artefakte (6)
+1 Sol Ring
+1 Arcane Signet
+1 Dimir Signet
+1 Talisman of Dominance
+1 Mind Stone
+1 Swiftfoot Boots
+
+// Länder (36)
+1 Command Tower
+1 Choked Estuary
+1 Sunken Hollow
+1 Temple of Deceit
+1 Secluded Courtyard
+1 Multiversal Passage
+1 Undercity Sewers
+1 Shipwreck Marsh
+1 Darkslick Shores
+1 Drowned Catacomb
+1 Underground River
+1 Clearwater Pathway
+1 Bojuka Bog
+1 Watery Grave
+14 Swamp
+8 Island</textarea>
+    <div class="row">
+      <button class="btn main" id="go">Deck analysieren</button>
+      <button class="btn" id="clr">Feld leeren</button>
+      <span id="status" role="status"></span>
+    </div>
+    <p class="sub" style="font-size:14px;margin-top:8px">Format wie bei Moxfield/Archidekt: „1 Sol Ring“. Zeilen mit // gelten als Abschnitt, ein Abschnitt „Commander“ markiert den Commander. Standardländer werden ignoriert.</p>
+  </section>
+
+  <section id="out" class="hidden">
+    <div id="cmdBox"></div>
+    <h2>Combos</h2>
+    <div id="combos"></div>
+    <h2>Deck-Check</h2>
+    <p class="sub" style="margin-top:-6px;font-size:14px">Richtwerte für ein typisches Commander-Deck. Antippen zeigt die Karten.</p>
+    <div id="check"></div>
+    <h2>Kartentypen im Vergleich</h2>
+    <div id="avg"></div>
+    <h2>Austausch-Kandidaten</h2>
+    <p class="sub" style="margin-top:-6px;font-size:14px">Karten mit wenig Synergie und ohne Grundfunktion, die dir fehlen würde – die ersten Kandidaten, wenn du Platz brauchst. Eine Faustregel, kein Urteil.</p>
+    <div id="swap"></div>
+    <h2>Engine-Karten</h2>
+    <p class="sub" style="margin-top:-6px;font-size:14px">Die Karten mit den meisten Synergien außerhalb von Tribal.</p>
+    <div class="engine" id="engine"></div>
+    <h2>Combos</h2>
+    <p class="sub" style="margin-top:-6px;font-size:14px">Bekannte Combos aus der Datenbank von Commander Spellbook. Lila umrandete Karten sind Teil einer Combo.</p>
+    <div id="combos"></div>
+    <h2>Rollen im Deck</h2>
+    <p class="sub" style="margin-top:-6px;font-size:14px">Antippen hebt alle Karten mit dieser Rolle hervor.</p>
+    <div class="chips" id="chips"></div>
+    <div id="groups"></div>
+    <div class="miss" id="miss"></div>
+  </section>
+  </div>
+
+  <div id="tabBuild" class="hidden">
+    <section>
+      <div class="row" style="margin-top:0">
+        <input class="inp" id="bCmd" list="bCmdList" placeholder="Commander suchen, z. B. Wilhelt" autocomplete="off" aria-label="Commander">
+        <datalist id="bCmdList"></datalist>
+        <button class="btn main" id="bLoad">Laden</button>
+      </div>
+      <div class="row"><span id="bStatus" role="status"></span><button class="btn hidden" id="bResume"></button></div>
+    </section>
+    <section id="bOut" class="hidden">
+      <div id="bHead"></div>
+      <h2>Bausteine</h2>
+      <p class="sub" style="margin-top:-6px;font-size:14px">Links deine Anzahl, rechts wie viele Karten dieser Art das Durchschnittsdeck auf EDHREC spielt. Antippen zeigt Vorschläge, sortiert danach, wie oft sie mit diesem Commander gespielt werden.</p>
+      <div id="bCats"></div>
+      <h2>Karte hinzufügen</h2>
+      <div class="row" style="margin-top:0">
+        <input class="inp" id="bAdd" list="bAddList" placeholder="Beliebige Karte suchen" autocomplete="off" aria-label="Karte">
+        <datalist id="bAddList"></datalist>
+        <button class="btn" id="bAddBtn">Hinzufügen</button>
+      </div>
+      <h2>Dein Deck</h2>
+      <div class="row" style="margin-top:0">
+        <button class="btn" id="bFill">Standardländer auffüllen</button>
+        <button class="btn" id="bCopy">Liste kopieren</button>
+        <button class="btn main" id="bScan">Im Scanner analysieren</button>
+        <button class="btn" id="bClear">Deck leeren</button>
+      </div>
+      <p id="bMsg" class="sub" style="font-size:14px;margin:8px 0 0"></p>
+      <textarea id="bExport" class="hidden" readonly aria-label="Decklist zum Kopieren"></textarea>
+      <div id="bDeck"></div>
+    </section>
+  </div>
+</div>
+
+<div id="lb" class="hidden" role="dialog" aria-modal="true" aria-label="Großansicht"></div>
+<div id="ov" class="hidden" role="dialog" aria-modal="true"><div id="sheet"></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const BASICS=new Set(['plains','island','swamp','mountain','forest','wastes'].flatMap(b=>[b,'snow-covered '+b]));
+
+/* ---------- Rollen & Synergie-Paare ---------- */
+const ROLES={
+  outlet:'Sac-Outlet', fodder:'Opfer-Futter', death:'Sterbe-Payoff', tokens:'Kreatur-Tokens',
+  wide:'Breite-Payoff', gyfill:'Friedhof füllen', gypay:'Friedhof-Nutzer', etb:'ETB-Wert',
+  recur:'Rekursion', ctr:'+1/+1-Counter', ctrpay:'Counter-Payoff'
+};
+// [Rolle A, Rolle B, Thema, Satz]  {a} hat Rolle A, {b} hat Rolle B
+const PAIRS=[
+  ['outlet','death','Opfern & Sterben','Mit {a} löst du die Sterbe-Trigger von {b} gezielt aus.'],
+  ['outlet','fodder','Opfern & Sterben','{b} ist ideales Futter für {a}, weil es beim Sterben Wert bringt oder zurückkommt.'],
+  ['outlet','tokens','Opfern & Sterben','{b} liefert billige Tokens, die {a} opfern kann.'],
+  ['fodder','death','Opfern & Sterben','Wenn {a} stirbt, triggert {b}.'],
+  ['tokens','death','Opfern & Sterben','Die Tokens von {a} sterben leicht – jedes Mal triggert {b}.'],
+  ['outlet','etb','Opfern & Sterben','{b} hat seinen Wert beim Reinkommen schon geliefert – danach ist es gutes Futter für {a}.'],
+  ['tokens','wide','Breite','Die Tokens von {a} werden durch {b} stärker bzw. zählen dafür mit.'],
+  ['gyfill','gypay','Friedhof','{a} füllt den Friedhof, {b} holt sich Wert daraus.'],
+  ['etb','recur','Wiederverwertung','{b} bringt {a} zurück – der ETB-Effekt triggert erneut.'],
+  ['outlet','recur','Wiederverwertung','Opfere mit {a}, hol die Kreatur mit {b} zurück.'],
+  ['ctr','ctrpay','Counter','{a} verteilt +1/+1-Counter, {b} belohnt das.']
+];
+const COLORS={white:'W',blue:'U',black:'B',red:'R',green:'G'};
+const CNAME={W:'weiße',U:'blaue',B:'schwarze',R:'rote',G:'grüne'};
+
+function prep(c){
+  let t=c.oracle.toLowerCase().replace(/\([^)]*\)/g,'');
+  const names=[c.name,...c.name.split(' // ')].map(n=>n.toLowerCase());
+  for(const n of names){ if(n.length<2) continue; t=t.split(n).join('~'); const s=n.split(',')[0]; if(s!==n&&s.length>3) t=t.split(s).join('~'); }
+  return t.replace(/\bthis (creature|spell|permanent|enchantment|artifact|card|planeswalker)\b/g,'~');
+}
+
+function tag(c,tribes){
+  const t=prep(c), r=new Set(), kw=(c.keywords||[]).map(k=>k.toLowerCase());
+  const isCre=/creature/i.test(c.type), isPerm=!/instant|sorcery/i.test(c.type);
+  if(/(^|[^a-z])sacrifice (a|an|another|one|two|three|x|any number of)\b[^.:]{0,30}?(creature|zombie|permanent)/.test(t)) r.add('outlet');
+  if(isCre&&(/when(ever)? ~ (enters or )?dies|~ or another [^.]*\bdies?\b|when ~ is put into a graveyard|~ from your graveyard|from your graveyard[^.]*~/.test(t)||kw.some(k=>/undying|persist|unearth|embalm|eternalize|encore|scavenge/.test(k)))) r.add('fodder');
+  if(/whenever (a|an|another|one or more)( other)?( nontoken)?[^.]{0,25}?(creature|zombie)s?[^.]{0,30}? (dies|die)\b|~ or another [^.]*\b(dies|die)\b|put into (a|your) graveyard from the battlefield/.test(t)) r.add('death');
+  if(/create[^.]*creature tokens?|create[^.]*token that's a copy/.test(t)) r.add('tokens');
+  if(/creatures you control (get|have|gain)|(zombies|creatures) you control get|for each (other )?(creature|zombie)|number of (creatures|zombies)|whenever (a|an|another|one or more)( other)?( nontoken)?[^.]{0,20}?(creature|zombie)s?[^.]{0,25}? enters/.test(t)) r.add('wide');
+  if(/\bmills?\b|surveil|put the top [^.]* into your graveyard|discards? (a|two|three|x|one|that|up|your)|\bconnive/.test(t)) r.add('gyfill');
+  if(/from (your|a|any) graveyard|in your graveyard|cards? in (your )?graveyards?|graveyard to the battlefield/.test(t)||kw.some(k=>/flashback|escape|delve|unearth|embalm|eternalize|disturb/.test(k))) r.add('gypay');
+  if(isCre&&/when(ever)? ~ enters/.test(t)) r.add('etb');
+  if(/return [^.]*creature cards?[^.]*from your graveyard to (the battlefield|your hand)|cast [^.]*creature (spells?|cards?)[^.]*from your graveyard|exile [^.]*, then return|return (it|that card|them) to the battlefield/.test(t)) r.add('recur');
+  if(/put (a|an|one|two|three|x|that many)[^.]*\+1\/\+1 counters?/.test(t)) r.add('ctr');
+  if(/\+1\/\+1 counters? on (it|~|each)|for each \+1\/\+1 counter|proliferate|with (a|one or more) \+1\/\+1 counters?/.test(t)) r.add('ctrpay');
+  // Tribal
+  const noTok=t.replace(/create[^.]*tokens?[^.]*/g,'');
+  const anyType=/choose a creature type|creature type of your choice/.test(t);
+  const changeling=kw.includes('changeling');
+  for(const tr of tribes){
+    const re=new RegExp('\\b'+tr+'s?\\b');
+    if(changeling||(isCre&&c.subtypes.includes(tr))||new RegExp('create[^.]*\\b'+tr+'\\b[^.]*tokens?').test(t)) r.add('t:'+tr);
+    if(anyType||re.test(noTok)) r.add('tp:'+tr);
+  }
+  // Devotion
+  for(const [w,L] of Object.entries(COLORS)){
+    if(t.includes('devotion to '+w)) r.add('dp:'+L);
+    const pips=(c.cost.match(/\{[^}]*\}/g)||[]).filter(p=>p.includes(L)).length;
+    if(isPerm&&pips>=2) r.add('d:'+L);
+  }
+  return r;
+}
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function roleLabel(id){
+  if(ROLES[id]) return ROLES[id];
+  const [k,v]=id.split(':');
+  return {t:cap(v),tp:cap(v)+'-Payoff',d:CNAME[v]+' Pips',dp:'Devotion-Payoff'}[k]||id;
+}
+function allPairs(){
+  const p=[...PAIRS];
+  for(const tr of S.tribes) p.push(['t:'+tr,'tp:'+tr,cap(tr)+'-Tribal','{a} ist ein '+cap(tr)+', {b} belohnt '+cap(tr)+'s.',true]);
+  for(const L of Object.values(COLORS)) p.push(['d:'+L,'dp:'+L,'Devotion','Die '+CNAME[L]+'n Manasymbole von {a} erhöhen die Devotion für {b}.']);
+  return p;
+}
+
+/* ---------- Zustand ---------- */
+const S={basics:0,fc:{},cards:[],tribes:[],syn:[],filter:null,inc:[],alm:[],comboErr:''};
+
+/* ---------- Combos (Commander Spellbook) ---------- */
+async function loadCombos(cards){
+  const body={commanders:cards.filter(c=>c.isCmd).map(c=>({card:c.name,quantity:1})),main:cards.filter(c=>!c.isCmd).map(c=>({card:c.name,quantity:1}))};
+  const inc=[],alm=[]; let url='https://backend.commanderspellbook.com/find-my-combos?limit=100', pages=0;
+  while(url&&pages<5){
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok) throw new Error('Commander Spellbook antwortet mit '+r.status);
+    const j=await r.json(), res=j.results||j;
+    inc.push(...(res.included||[])); alm.push(...(res.almost_included||res.almostIncluded||[]));
+    url=j.next||null; pages++;
+  }
+  return {inc:inc.map(normCombo),alm:alm.map(normCombo)};
+}
+function normCombo(v){
+  return {id:String(v.id||''),
+    names:(v.uses||[]).map(u=>(u.card&&u.card.name)||u.name||'').filter(Boolean),
+    feats:(v.produces||[]).map(p=>(p.feature&&p.feature.name)||p.name||'').filter(Boolean),
+    desc:v.description||'',
+    pre:[v.easy_prerequisites??v.easyPrerequisites,v.notable_prerequisites??v.notablePrerequisites].filter(Boolean).join('\n'),
+    mana:v.mana_needed??v.manaNeeded??'',pop:v.popularity||0};
+}
+function findIdx(n){
+  n=n.toLowerCase();
+  return S.cards.findIndex(c=>{const l=c.name.toLowerCase();return l===n||l.split(' // ')[0]===n||n.split(' // ')[0]===l;});
+}
+const missingOf=cb=>cb.names.filter(n=>findIdx(n)<0);
+function comboHtml(cb,open){
+  const miss=missingOf(cb);
+  return `<details class="combo"${open?' open':''}><summary><span class="thumbs">${cb.names.map(n=>{const i=findIdx(n);return i>=0?`<img loading="lazy" src="${esc(S.cards[i].sm)}" alt="${esc(n)}" data-z="${esc(S.cards[i].name)}">`:`<span class="mis">${esc(n)}</span>`;}).join('')}</span><span class="cname">${esc(cb.names.join(' + '))}</span><small>${esc(cb.feats.slice(0,4).join(' · '))}</small></summary>
+  ${miss.length?`<p class="warn">Fehlt im Deck: ${esc(miss.join(', '))}</p>`:''}
+  ${cb.mana?`<p class="lbl">Benötigtes Mana</p><div class="oracle">${esc(cb.mana)}</div>`:''}
+  ${cb.pre?`<p class="lbl">Voraussetzungen</p><div class="oracle">${esc(cb.pre)}</div>`:''}
+  ${cb.desc?`<p class="lbl">Ablauf</p><div class="oracle">${esc(cb.desc)}</div>`:''}
+  ${cb.id?`<a href="https://commanderspellbook.com/combo/${encodeURIComponent(cb.id)}/" target="_blank" rel="noopener">Auf Commander Spellbook ansehen</a>`:''}</details>`;
+}
+function nearCombos(){ return S.alm.filter(cb=>missingOf(cb).length===1).sort((a,b)=>b.pop-a.pop); }
+function renderCombos(){
+  const el=$('#combos');
+  if(S.comboErr){ el.innerHTML=`<p class="warn">Combos konnten nicht geladen werden (${esc(S.comboErr)}). Du kannst die Liste direkt bei <a href="https://commanderspellbook.com/find-my-combos/" target="_blank" rel="noopener" style="color:var(--acc2)">Commander Spellbook</a> einfügen.</p>`; return; }
+  const near=nearCombos().slice(0,10);
+  el.innerHTML=(S.inc.length?S.inc.map(cb=>comboHtml(cb)).join(''):'<p class="none">Keine fertigen Combos im Deck gefunden.</p>')
+   +(near.length?`<h2 style="font-size:17px">Fast drin – nur 1 Karte fehlt</h2>${near.map(cb=>comboHtml(cb)).join('')}`:'');
+}
+
+function parse(txt){
+  const out=[], seen=new Set(); let sec=''; out.basics=0;
+  for(const raw of txt.split(/\r?\n/)){
+    let l=raw.trim(); if(!l) continue;
+    if(/^(\/\/|#)/.test(l)){ sec=l.toLowerCase(); continue; }
+    let m=l.match(/^(\d+)\s*x?\s+(.+)$/i), name, qty=m?+m[1]:1;
+    if(m) name=m[2];
+    else if(/:$/.test(l)||/^(commander|deck|mainboard|sideboard|maybeboard|companion)\b/i.test(l)){ sec=l.toLowerCase(); continue; }
+    else name=l;
+    if(/maybe/.test(sec)) continue;
+    name=name.replace(/\s+\*[A-Z]+\*\s*$/,'').replace(/\s+\([A-Z0-9]{2,6}\)(\s+\S+)?\s*$/,'').replace(/\s+\[[^\]]*\]\s*$/,'').trim();
+    const k=name.toLowerCase();
+    if(BASICS.has(k)){ if(!/side/.test(sec)) out.basics+=qty; continue; }
+    if(!name||seen.has(k)) continue;
+    seen.add(k); out.push({name,isCmd:/commander/.test(sec)});
+  }
+  return out;
+}
+
+function face(c,f){ return c[f]??(c.card_faces||[]).map(x=>x[f]||'').filter(Boolean).join(f==='oracle_text'?'\n':' // '); }
+function toCard(j,isCmd){
+  const img=j.image_uris||(j.card_faces&&j.card_faces[0].image_uris)||{};
+  const faces=j.image_uris?[j.image_uris.large||j.image_uris.normal]:(j.card_faces||[]).map(f=>f.image_uris&&(f.image_uris.large||f.image_uris.normal)).filter(Boolean);
+  const type=face(j,'type_line');
+  const subtypes=type.split('//').filter(x=>/creature/i.test(x)).flatMap(x=>(x.split('—')[1]||'').trim().toLowerCase().split(/\s+/)).filter(Boolean);
+  return {name:j.name,type,oracle:face(j,'oracle_text')||'',cost:face(j,'mana_cost')||'',img:img.normal||'',sm:img.small||img.normal||'',keywords:j.keywords||[],subtypes,isCmd,cmc:j.cmc||0,faces,uri:j.scryfall_uri||''};
+}
+
+async function load(entries){
+  const status=$('#status'); status.className='';
+  const byName=new Map(), missing=[];
+  const idx=(j)=>{ byName.set(j.name.toLowerCase(),j); (j.card_faces||[]).forEach(f=>byName.set(f.name.toLowerCase(),j)); j.name.split(' // ').forEach(n=>byName.set(n.toLowerCase(),j)); };
+  for(let i=0;i<entries.length;i+=75){
+    status.textContent=`Lade Karten von Scryfall … ${i}/${entries.length}`;
+    const chunk=entries.slice(i,i+75);
+    const r=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifiers:chunk.map(e=>({name:e.name}))})});
+    if(!r.ok) throw new Error('Scryfall antwortet mit Fehler '+r.status);
+    const j=await r.json(); j.data.forEach(idx);
+    await sleep(120);
+  }
+  const cards=[];
+  for(const e of entries){
+    let j=byName.get(e.name.toLowerCase());
+    if(!j){
+      status.textContent='Suche „'+e.name+'“ genauer …';
+      try{ const r=await fetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(e.name)); if(r.ok) j=await r.json(); }catch(_){}
+      await sleep(110);
+    }
+    if(j) cards.push(toCard(j,e.isCmd)); else missing.push(e.name);
+  }
+  return {cards,missing};
+}
+
+function analyze(cards){
+  const cnt={};
+  cards.forEach(c=>new Set(c.subtypes).forEach(s=>cnt[s]=(cnt[s]||0)+1));
+  S.tribes=Object.keys(cnt).filter(k=>cnt[k]>=4);
+  cards.forEach(c=>{c.roles=tag(c,S.tribes);c.func=funcs(c);});
+  const pairs=allPairs(), n=cards.length;
+  S.syn=cards.map(()=>new Map());
+  for(let x=0;x<n;x++) for(let y=0;y<n;y++){
+    if(x===y) continue;
+    const X=cards[x],Y=cards[y];
+    for(const [A,B,theme,txt,tribal] of pairs){
+      let s=null;
+      if(X.roles.has(A)&&Y.roles.has(B)) s=txt.replace('{a}',X.name).replace('{b}',Y.name);
+      else if(X.roles.has(B)&&Y.roles.has(A)) s=txt.replace('{a}',Y.name).replace('{b}',X.name);
+      if(!s) continue;
+      const m=S.syn[x]; if(!m.has(y)) m.set(y,new Map());
+      const th=m.get(y); if(!th.has(theme)) th.set(theme,{s:[],tribal:!!tribal});
+      const e=th.get(theme); if(!e.s.includes(s)) e.s.push(s);
+    }
+  }
+  cards.forEach((c,i)=>{ c.total=S.syn[i].size; c.core=[...S.syn[i].values()].filter(th=>[...th.values()].some(e=>!e.tribal)).length; });
+}
+
+/* ---------- Deck-Check ---------- */
+const FUNCS=[['land','Länder',35,38],['ramp','Ramp',10,0],['draw','Kartenziehen',10,0],['removal','Removal & Interaktion',8,0],['wipe','Boardwipes',2,4]];
+const FLABEL=Object.fromEntries(FUNCS.map(f=>[f[0],f[1]]));
+function funcs(c){
+  const t=prep(c), f=[];
+  if(/\bland\b/i.test(c.type.split('//')[0])) return ['land'];
+  if(/\badd \{|add (one|two|three|x) mana|mana of any|search your library for [^.]*land cards?|put [^.]*land cards? onto the battlefield|create[^.]*treasure/.test(t)) f.push('ramp');
+  if(/\bdraws? [^.]{0,15}?cards?\b|investigate|create[^.]*clue/.test(t)) f.push('draw');
+  if(/destroy all|exile all|all (other )?creatures get -|each (other )?creature gets -|creatures [^.]*get -\d+\/-\d+|deals \d+ damage to each creature|return all [^.]*to (their|its) owners?'? hands?|each player sacrifices (all|two|three|x)/.test(t)) f.push('wipe');
+  else if(/destroy target|exile target (creature|artifact|enchantment|planeswalker|permanent|nonland|card)|target (creature|player|opponent) (gets -|sacrifices)|deals \d+ damage to (any target|target)|return target (creature|nonland permanent|permanent) to its owner's hand|counter target|each (opponent|player) sacrifices (a|an)\b|gets -\d+\/-\d+/.test(t)) f.push('removal');
+  return f;
+}
+function renderCheck(){
+  const C=S.cards, by={}; FUNCS.forEach(([k])=>by[k]=[]);
+  C.forEach((c,i)=>c.func.forEach(f=>by[f].push(i)));
+  S.fc={};
+  const rows=FUNCS.map(([k,l,min,max])=>{
+    const n=by[k].length+(k==='land'?S.basics:0); S.fc[k]=n;
+    const st=n<min?['low','Zu wenig – hier solltest du nachlegen']:(max&&n>max?['high','Eher viel']:['ok','Passt']);
+    const pct=Math.min(100,n/(max||Math.round(min*1.3))*100);
+    return `<details class="chk ${st[0]}"><summary><span class="cl">${l}</span><span class="cv">${n} <small>/ ${max?min+'–'+max:min+'+'}</small></span><span class="bar"><i style="width:${pct}%"></i></span><span class="cs">${st[1]}</span></summary><div class="nms">${by[k].sort(byType).map(i=>`<button class="nm" data-i="${i}">${esc(C[i].name)}</button>`).join('')}${k==='land'&&S.basics?`<span class="nm">+ ${S.basics} Standardländer</span>`:''}${!by[k].length&&!(k==='land'&&S.basics)?'<span class="none">Keine Karten erkannt.</span>':''}</div></details>`;
+  }).join('');
+  const nl=C.filter(c=>!c.func.includes('land')), avg=nl.reduce((s,c)=>s+c.cmc,0)/(nl.length||1), total=C.length+S.basics;
+  $('#check').innerHTML=`<p class="sub" style="margin:0 0 4px;font-size:15px"><b style="color:var(--ink)">${total}</b> Karten${total!==100?' <span style="color:var(--warn)">(Commander-Decks haben 100)</span>':''} · Ø Manawert <b style="color:var(--ink)">${avg.toFixed(2).replace('.',',')}</b> ohne Länder</p>`+rows;
+}
+function renderSwap(){
+  const C=S.cards;
+  const protectedBy=c=>c.func.filter(f=>{const d=FUNCS.find(x=>x[0]===f);return S.fc[f]<=d[2]+2;});
+  const list=C.map((c,i)=>({c,i})).filter(({c})=>!c.isCmd&&!c.func.includes('land')&&!c.combo&&!protectedBy(c).length)
+    .map(o=>({...o,score:o.c.core+0.3*(o.c.total-o.c.core)})).sort((a,b)=>a.score-b.score||b.c.cmc-a.c.cmc).slice(0,6);
+  $('#swap').innerHTML=list.length?list.map(({c,i})=>{
+    const tr=c.total-c.core;
+    const why=`${c.core} ${c.core===1?'Synergie':'Synergien'} ohne Tribal${tr?`, ${tr} nur über Tribal`:''} · ${c.func.length?c.func.map(f=>FLABEL[f]).join(', ')+' – davon hast du genug':'keine Grundfunktion wie Ramp, Draw oder Removal'} · Manawert ${c.cmc}`;
+    return `<button class="p" data-i="${i}"><img loading="lazy" src="${esc(c.sm)}" alt=""><span>${esc(c.name)}<small>${esc(why)}</small></span></button>`;
+  }).join(''):'<p class="none">Keine klaren Kandidaten – jede Karte hat Synergien oder eine wichtige Funktion.</p>';
+}
+
+/* ---------- Kartentypen vs. EDHREC-Durchschnitt ---------- */
+const TYPES=[['creature','Kreaturen',/creature/i],['planeswalker','Planeswalker',/planeswalker/i],['battle','Schlachten',/battle/i],['land','Länder',/\bland\b/i],['instant','Spontanzauber',/instant/i],['sorcery','Hexereien',/sorcery/i],['artifact','Artefakte',/artifact/i],['enchantment','Verzauberungen',/enchantment/i]];
+const slug=n=>n.split(' // ')[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/['’,.!]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+async function loadAvg(cards){
+  const cmds=cards.filter(c=>c.isCmd).map(c=>slug(c.name));
+  if(!cmds.length) throw new Error('kein Commander markiert – setze ihn unter eine Zeile „// Commander“');
+  const tries=cmds.length>1?[[...cmds].sort().join('-'),cmds[0]]:[cmds[0]];
+  for(const s of tries){
+    const r=await fetch(`https://json.edhrec.com/pages/commanders/${s}.json`);
+    if(r.ok){ const j=await r.json(); if(typeof j.land==='number') return {j,slug:s}; }
+  }
+  throw new Error('Commander bei EDHREC nicht gefunden');
+}
+function myTypes(){
+  const m=Object.fromEntries(TYPES.map(t=>[t[0],0])); m.basic=S.basics; m.nonbasic=0;
+  S.cards.forEach(c=>{ if(c.isCmd) return; const t=TYPES.find(x=>x[2].test(c.type.split('//')[0])); if(t){ m[t[0]]++; if(t[0]==='land') m.nonbasic++; } });
+  m.land+=S.basics; return m;
+}
+function renderAvg(){
+  const el=$('#avg');
+  if(!S.avg){ el.innerHTML=`<p class="warn">Durchschnittswerte konnten nicht geladen werden (${esc(S.avgErr)}).</p>`; return; }
+  const a=S.avg.j, m=myTypes();
+  const num=a.num_decks_avg||a.num_decks||(a.container&&a.container.json_dict&&a.container.json_dict.card&&a.container.json_dict.card.num_decks);
+  const rows=[...TYPES.map(t=>[t[0],t[1]]),['basic','davon Standardländer'],['nonbasic','davon Nichtstandardländer']].filter(([k])=>(+a[k]||0)+(m[k]||0)>0);
+  const max=Math.max(1,...rows.map(([k])=>Math.max(+a[k]||0,m[k]||0)));
+  el.innerHTML=`<p class="sub" style="margin:-6px 0 8px;font-size:14px">Dein Deck im Vergleich zum Durchschnitt aller ${num?Number(num).toLocaleString('de-DE')+' ':''}Decks mit diesem Commander auf EDHREC (ohne Commander).</p>
+  <div class="lg"><span><i></i>Dein Deck</span><span><i class="av"></i>Durchschnitt</span></div>`+rows.map(([k,l])=>{
+    const y=m[k]||0, v=+a[k]||0, d=y-v, cls=Math.abs(d)>=3?(d>0?'up':'down'):'';
+    return `<div class="ty${k==='basic'||k==='nonbasic'?' subrow':''}"><span class="cl">${l}</span><span class="cv">${y} <small>Ø ${v}</small><b class="d ${cls}">${d>0?'+':d<0?'−':'±'}${Math.abs(d)}</b></span><span class="bar2"><i style="width:${y/max*100}%"></i><i class="av" style="width:${v/max*100}%"></i></span></div>`;
+  }).join('')+`<a href="https://edhrec.com/commanders/${encodeURIComponent(S.avg.slug)}" target="_blank" rel="noopener">Commander auf EDHREC ansehen</a>`;
+}
+
+/* ---------- Darstellung ---------- */
+const TORDER=['creature','planeswalker','battle','instant','sorcery','artifact','enchantment','land','other'];
+const TLABEL={...Object.fromEntries(TYPES.map(t=>[t[0],t[1]])),other:'Sonstige'};
+const typeKey=c=>{const t=TYPES.find(x=>x[2].test(c.type.split('//')[0]));return t?t[0]:'other';};
+const typeRank=i=>TORDER.indexOf(typeKey(S.cards[i]));
+const byType=(a,b)=>typeRank(a)-typeRank(b)||S.cards[a].name.localeCompare(S.cards[b].name);
+const cardBtn=(c,i)=>`<button class="card" data-i="${i}" aria-label="${esc(c.name)}"><img loading="lazy" src="${esc(c.sm)}" alt=""><span class="n">${c.total}</span>${c.combo?'<span class="cb">Combo</span>':''}<span>${esc(c.name)}</span></button>`;
+
+function render(missing){
+  const C=S.cards;
+  const cmds=C.map((c,i)=>[c,i]).filter(([c])=>c.isCmd);
+  $('#cmdBox').innerHTML=cmds.map(([c,i])=>`<div class="cmd">${cardBtn(c,i)}<div><h2 style="margin:0">${esc(c.name)}</h2><p>Commander · Synergien mit ${c.total} Karten im Deck</p><p>${[...c.roles].map(r=>`<span class="tag">${esc(roleLabel(r))}</span>`).join('')}</p></div></div>`).join('');
+  const eng=C.map((c,i)=>[c,i]).filter(([c])=>!c.isCmd).sort((a,b)=>b[0].core-a[0].core).slice(0,6);
+  $('#engine').innerHTML=eng.map(([c,i])=>cardBtn(c,i)).join('');
+  const rc={}; C.forEach(c=>c.roles.forEach(r=>rc[r]=(rc[r]||0)+1));
+  $('#chips').innerHTML=Object.keys(rc).sort((a,b)=>rc[b]-rc[a]).map(r=>`<button class="chip" data-r="${esc(r)}">${esc(roleLabel(r))}<b>${rc[r]}</b></button>`).join('');
+  $('#groups').innerHTML=TORDER.map(k=>{
+    const list=C.map((c,i)=>[c,i]).filter(([c])=>!c.isCmd&&typeKey(c)===k);
+    if(!list.length) return '';
+    const g=TLABEL[k];
+    list.sort((a,b)=>b[0].total-a[0].total);
+    return `<h2>${g} (${list.length})</h2><div class="grid">${list.map(([c,i])=>cardBtn(c,i)).join('')}</div>`;
+  }).join('');
+  renderCombos(); renderCheck(); renderAvg(); renderSwap();
+  $('#miss').textContent=missing.length?'Nicht gefunden: '+missing.join(', '):'';
+  $('#out').classList.remove('hidden');
+  applyFilter();
+}
+
+function applyFilter(){
+  document.querySelectorAll('#chips .chip').forEach(b=>b.classList.toggle('on',b.dataset.r===S.filter));
+  document.querySelectorAll('#groups .card,#engine .card').forEach(b=>{
+    const c=S.cards[+b.dataset.i]; b.classList.toggle('dim',!!S.filter&&!c.roles.has(S.filter));
+  });
+}
+
+function openCard(i){
+  const c=S.cards[i], m=S.syn[i];
+  const themes=new Map();
+  for(const [y,th] of m) for(const [name,e] of th){ if(!themes.has(name)) themes.set(name,{tribal:e.tribal,list:[]}); themes.get(name).list.push({y,s:e.s}); }
+  const order=[...themes.entries()].sort((a,b)=>(a[1].tribal-b[1].tribal)||(b[1].list.length-a[1].list.length));
+  const cmdIdx=S.cards.findIndex(k=>k.isCmd);
+  const body=order.map(([name,t],k)=>{
+    t.list.sort((a,b)=>(S.cards[b.y].isCmd-S.cards[a.y].isCmd)||(typeRank(a.y)-typeRank(b.y))||(S.cards[b.y].total-S.cards[a.y].total));
+    let last='';
+    return `<details ${k<2&&!t.tribal?'open':''}><summary>${esc(name)} <span class="c">${t.list.length}</span></summary>${t.list.map(({y,s})=>{const p=S.cards[y];const tk=p.isCmd?'cmd':typeKey(p);const head=tk!==last?`<p class="th">${tk==='cmd'?'Commander':esc(TLABEL[tk])}</p>`:'';last=tk;return head+`<button class="p${p.isCmd?' cmdp':''}" data-i="${y}"><img loading="lazy" src="${esc(p.sm)}" alt=""><span>${esc(p.name)}${p.isCmd?' · Commander':''}<small>${s.map(esc).join('<br>')}</small></span></button>`;}).join('')}</details>`;
+  }).join('');
+  const myInc=S.inc.filter(cb=>cb.names.some(n=>findIdx(n)===i));
+  const myNear=nearCombos().filter(cb=>cb.names.some(n=>findIdx(n)===i)).slice(0,5);
+  const comboPart=(myInc.length?`<details open><summary>Combos <span class="c">${myInc.length}</span></summary>${myInc.map(cb=>comboHtml(cb)).join('')}</details>`:'')
+    +(myNear.length?`<details><summary>Fast-Combos (1 Karte fehlt) <span class="c">${myNear.length}</span></summary>${myNear.map(cb=>comboHtml(cb)).join('')}</details>`:'');
+  const withCmd=cmdIdx>=0&&cmdIdx!==i&&m.has(cmdIdx);
+  $('#sheet').innerHTML=`<button class="close" aria-label="Schließen">×</button>
+  <div class="top"><img src="${esc(c.img)}" alt="Großansicht" data-z="${esc(c.name)}"><div><h3>${esc(c.name)}</h3><p class="t">${esc(c.type)}<br><span style="font-size:12px">Bild antippen für Großansicht</span></p>
+  <div>${c.func.map(f=>`<span class="tag fn">${esc(FLABEL[f])}</span>`).join('')}${[...c.roles].map(r=>`<span class="tag">${esc(roleLabel(r))}</span>`).join('')||'<span class="none">Keine erkannte Rolle</span>'}</div>
+  <p class="t" style="margin-top:8px">Synergien mit <b style="color:var(--acc)">${m.size}</b> Karten${cmdIdx>=0&&cmdIdx!==i?(withCmd?' · inklusive Commander':' · keine direkte mit dem Commander'):''}</p></div></div>
+  <div class="oracle">${esc(c.oracle)}</div>
+  ${comboPart}
+  ${body||'<p class="none">Keine Synergien erkannt. Das kann an der Karte liegen (Removal, Ramp) oder daran, dass der Prototyp diese Interaktion noch nicht kennt.</p>'}`;
+  $('#ov').classList.remove('hidden'); $('#sheet').scrollTop=0;
+}
+function closeSheet(){ $('#ov').classList.add('hidden'); }
+
+/* ---------- Deck bauen ---------- */
+const B={cmd:null,map:new Map(),pool:[],avg:{},num:0,deck:[],basics:{},tribes:[],openSet:new Set(),hasAvg:false};
+const BASICNAME={W:'Plains',U:'Island',B:'Swamp',R:'Mountain',G:'Forest'};
+async function edh(path){ const r=await fetch('https://json.edhrec.com/pages/'+path+'.json'); if(!r.ok) throw new Error(r.status===404?'Commander bei EDHREC nicht gefunden':'EDHREC antwortet mit '+r.status); return r.json(); }
+const jd=j=>(j&&j.container&&j.container.json_dict)||{};
+const cardlists=j=>jd(j).cardlists||j.cardlists||[];
+function avgDeckPairs(j){
+  const d=j.deck||(jd(j).card&&jd(j).card.deck)||jd(j).deck, out=[];
+  if(d&&d.cards&&typeof d.cards==='object'){ for(const arr of Object.values(d.cards)) for(const p of arr){ if(Array.isArray(p)) out.push([String(p[0]),+p[1]||1]); else if(typeof p==='string') out.push([p,1]); } }
+  else if(Array.isArray(d)) d.forEach(s=>{ const m=String(s).match(/^(\d+)\s+(.+)$/); if(m) out.push([m[2],+m[1]]); });
+  return out;
+}
+async function fetchCollection(names,prog){
+  const map=new Map();
+  const idx=j=>{ map.set(j.name.toLowerCase(),j); j.name.split(' // ').forEach(n=>map.set(n.toLowerCase(),j)); (j.card_faces||[]).forEach(f=>map.set(f.name.toLowerCase(),j)); };
+  for(let i=0;i<names.length;i+=75){
+    if(prog) prog(i,names.length);
+    const r=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifiers:names.slice(i,i+75).map(n=>({name:n}))})});
+    if(!r.ok) throw new Error('Scryfall antwortet mit '+r.status);
+    (await r.json()).data.forEach(idx); await sleep(110);
+  }
+  return map;
+}
+const getCard=n=>B.map.get(String(n).toLowerCase());
+function putCard(j){
+  let c=getCard(j.name); if(c) return c;
+  c=toCard(j,false); c.ci=j.color_identity||[]; c.inc=c.inc||0; c.syn=c.syn||0;
+  c.roles=tag(c,B.tribes); c.func=funcs(c);
+  B.map.set(j.name.toLowerCase(),c); j.name.split(' // ').forEach(n=>B.map.set(n.toLowerCase(),c));
+  return c;
+}
+const isBasic=n=>BASICS.has(String(n).toLowerCase());
+const hasCat=(c,k)=>FLABEL[k]?c.func.includes(k):c.roles.has(k);
+const catLabel=k=>FLABEL[k]||roleLabel(k);
+const sumBasics=()=>Object.values(B.basics).reduce((a,b)=>a+b,0);
+
+async function bLoad(name,restore){
+  const st=$('#bStatus'); st.className=''; $('#bLoad').disabled=true;
+  try{
+    st.textContent='Suche Commander …';
+    const r=await fetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(name));
+    if(!r.ok) throw new Error('Commander „'+name+'“ nicht gefunden');
+    const cj=await r.json(), s=slug(cj.name);
+    st.textContent='Lade EDHREC-Daten für '+cj.name+' …';
+    const [cmdJ,avgJ]=await Promise.all([edh('commanders/'+s),edh('average-decks/'+s).catch(()=>null)]);
+    const seen=new Map(); let num=0;
+    for(const l of cardlists(cmdJ)) for(const cv of (l.cardviews||[])){
+      if(!cv.name) continue; const k=cv.name.toLowerCase(); if(seen.has(k)) continue;
+      const pd=+cv.potential_decks||0; num=Math.max(num,pd);
+      seen.set(k,{name:cv.name,inc:pd?(+cv.num_decks||0)/pd:0,syn:+cv.synergy||0});
+    }
+    const pairs=avgJ?avgDeckPairs(avgJ).filter(([n])=>n.toLowerCase()!==cj.name.toLowerCase()):[];
+    const extra=restore?restore.deck:[];
+    const names=[...new Set([...[...seen.values()].map(x=>x.name),...pairs.map(p=>p[0]),...extra].filter(n=>!isBasic(n)))];
+    const map=await fetchCollection(names,(i,n)=>st.textContent=`Lade Kartendaten … ${i}/${n}`);
+    // Tribal-Typen aus dem Durchschnittsdeck bestimmen
+    const cnt={}, base=pairs.length?pairs.map(p=>p[0]):[...seen.values()].sort((a,b)=>b.inc-a.inc).slice(0,60).map(x=>x.name);
+    base.forEach(n=>{ const j=map.get(n.toLowerCase()); if(j) new Set(toCard(j,false).subtypes).forEach(t=>cnt[t]=(cnt[t]||0)+1); });
+    B.tribes=Object.keys(cnt).filter(k=>cnt[k]>=4);
+    B.map=new Map();
+    B.cmd=toCard(cj,true); B.cmd.ci=cj.color_identity||[];
+    for(const j of new Set(map.values())) putCard(j);
+    B.pool=[];
+    for(const x of seen.values()){ const c=getCard(x.name); if(c&&!B.pool.includes(c)){ c.inc=x.inc; c.syn=x.syn; B.pool.push(c); } }
+    // Zielwerte
+    B.avg={}; B.hasAvg=pairs.length>0;
+    const add=(k,q)=>B.avg[k]=(B.avg[k]||0)+q;
+    if(B.hasAvg){
+      for(const [n,q] of pairs){ if(isBasic(n)){ add('land',q); continue; } const c=getCard(n); if(!c) continue; c.func.forEach(f=>add(f,q)); c.roles.forEach(rl=>add(rl,q)); }
+    } else {
+      for(const c of B.pool){ c.func.forEach(f=>add(f,c.inc)); c.roles.forEach(rl=>add(rl,c.inc)); }
+    }
+    B.num=num||(jd(avgJ).card&&jd(avgJ).card.num_decks)||0;
+    B.deck=[]; B.basics={};
+    if(restore){ B.deck=restore.deck.filter(n=>getCard(n)).map(n=>getCard(n).name); B.basics=restore.basics||{}; }
+    B.openSet=new Set();
+    st.textContent='';
+    $('#bResume').classList.add('hidden');
+    $('#bOut').classList.remove('hidden');
+    bRender(); bSave();
+  }catch(e){ st.textContent='Fehler: '+(/failed to fetch|load failed|networkerror/i.test(e.message)?'keine Verbindung zu EDHREC oder Scryfall':e.message); st.className='err'; }
+  $('#bLoad').disabled=false;
+}
+
+function bCounts(){
+  const m={}; B.deck.forEach(n=>{ const c=getCard(n); if(!c) return; c.func.forEach(f=>m[f]=(m[f]||0)+1); c.roles.forEach(r=>m[r]=(m[r]||0)+1); });
+  m.land=(m.land||0)+sumBasics(); return m;
+}
+function bCats(){
+  const fk=FUNCS.map(f=>f[0]).filter(k=>k==='land'||(B.avg[k]||0)>=1);
+  const rk=Object.keys(B.avg).filter(k=>!FLABEL[k]&&B.avg[k]>=2).sort((a,b)=>B.avg[b]-B.avg[a]);
+  return [...fk,...rk];
+}
+function sugHtml(k,cats){
+  const list=B.pool.filter(c=>hasCat(c,k)&&!B.deck.includes(c.name)).sort((a,b)=>b.inc-a.inc).slice(0,12);
+  const fill=k==='land'?'<div class="row" style="margin:4px 0 6px"><button class="btn" data-act="fill">Standardländer bis zum Ziel auffüllen</button></div>':'';
+  if(!list.length) return fill+'<p class="none">Keine weiteren Vorschläge von EDHREC für diese Kategorie.</p>';
+  return fill+list.map(c=>{
+    const also=cats.filter(x=>x!==k&&hasCat(c,x)).slice(0,3).map(catLabel);
+    return `<div class="sr"><img loading="lazy" src="${esc(c.sm)}" alt="" data-z="${esc(c.name)}"><span class="sn" data-z="${esc(c.name)}">${esc(c.name)}<small>in ${Math.round(c.inc*100)} % der Decks${c.syn?` · Synergie ${c.syn>0?'+':'−'}${Math.abs(Math.round(c.syn*100))} %`:''}${also.length?` · <em>zählt auch für ${esc(also.join(', '))}</em>`:''}</small></span><button class="add" data-n="${esc(c.name)}" aria-label="${esc(c.name)} hinzufügen">+</button></div>`;
+  }).join('');
+}
+function bRender(){
+  const total=1+B.deck.length+sumBasics(), m=bCounts(), cats=bCats();
+  $('#bHead').innerHTML=`<div class="bhead"><img src="${esc(B.cmd.sm)}" alt=""><div style="flex:1"><h2>${esc(B.cmd.name)}</h2><p>${B.num?'Basis: '+Number(B.num).toLocaleString('de-DE')+' Decks auf EDHREC':'Daten von EDHREC'}${B.hasAvg?'':' · Zielwerte geschätzt aus den Spielraten'}</p><p><b style="color:var(--ink)">${total}</b> / 100 Karten</p><div class="prog"><i style="width:${Math.min(100,total)}%"></i></div></div></div>`;
+  $('#bCats').innerHTML=cats.map(k=>{
+    const mine=m[k]||0, goal=Math.round(B.avg[k]||0), left=goal-mine;
+    const st=left>0?'low':(mine>goal+2?'high':'ok');
+    const txt=left>0?`Noch ${left} – Vorschläge anzeigen`:(st==='high'?'Mehr als der Durchschnitt':'Ziel erreicht');
+    return `<details class="chk ${st}" data-k="${esc(k)}"${B.openSet.has(k)?' open':''}><summary><span class="cl">${esc(catLabel(k))}</span><span class="cv">${mine} <small>/ Ø ${goal}</small></span><span class="bar"><i style="width:${goal?Math.min(100,mine/goal*100):100}%"></i></span><span class="cs">${txt}</span></summary><div class="sug">${B.openSet.has(k)?sugHtml(k,cats):''}</div></details>`;
+  }).join('');
+  const groups={}; B.deck.forEach(n=>{ const k=typeKey(getCard(n)); (groups[k]=groups[k]||[]).push(n); });
+  const basicRows=Object.entries(B.basics).filter(([,q])=>q>0).map(([b,q])=>`<div class="dr"><span>${q}× ${esc(b)}</span><button class="bm" data-b="${esc(b)}" data-d="-1" aria-label="Eins weniger">−</button><button class="bm" data-b="${esc(b)}" data-d="1" aria-label="Eins mehr">+</button></div>`).join('');
+  $('#bDeck').innerHTML=(B.deck.length||basicRows?'':'<p class="none">Noch leer – füge über die Bausteine oder die Suche Karten hinzu.</p>')+TORDER.map(k=>{
+    const list=(groups[k]||[]).sort((a,b)=>a.localeCompare(b)); const extra=k==='land'?basicRows:'';
+    if(!list.length&&!extra) return '';
+    const n=list.length+(k==='land'?sumBasics():0);
+    return `<h3 class="dh">${esc(TLABEL[k])} (${n})</h3><div class="dgrid">${list.map(x=>`<div class="dr"><span data-z="${esc(x)}">${esc(x)}</span><button class="rm" data-n="${esc(x)}" aria-label="${esc(x)} entfernen">×</button></div>`).join('')}${extra}</div>`;
+  }).join('');
+}
+function bSave(){ try{ if(B.cmd) localStorage.setItem('synscan-build',JSON.stringify({cmd:B.cmd.name,deck:B.deck,basics:B.basics})); }catch(_){} }
+function bMsg(t,err){ const el=$('#bMsg'); el.textContent=t; el.style.color=err?'var(--warn)':''; }
+function bAddCard(c){
+  if(B.deck.includes(c.name)){ bMsg(c.name+' ist schon im Deck.'); return; }
+  if(c.ci&&!c.ci.every(x=>B.cmd.ci.includes(x))){ bMsg(c.name+' passt nicht zur Farbidentität deines Commanders.',true); return; }
+  if(1+B.deck.length+sumBasics()>=100) bMsg('Achtung: Dein Deck hat jetzt mehr als 100 Karten.',true); else bMsg('');
+  B.deck.push(c.name); bRender(); bSave();
+}
+function bFill(){
+  const m=bCounts(), goal=Math.round(B.avg.land||36);
+  const need=Math.min(goal-m.land,99-B.deck.length-sumBasics());
+  if(need<=0){ bMsg('Länder-Ziel erreicht oder kein Platz mehr frei.'); return; }
+  const ci=B.cmd.ci;
+  if(!ci.length){ B.basics.Wastes=(B.basics.Wastes||0)+need; }
+  else{
+    const pips={}; ci.forEach(L=>pips[L]=1);
+    B.deck.forEach(n=>{ const c=getCard(n); (c.cost.match(/\{[^}]*\}/g)||[]).forEach(p=>ci.forEach(L=>{ if(p.includes(L)) pips[L]++; })); });
+    let tot=ci.reduce((a,L)=>a+pips[L],0); if(!tot){ ci.forEach(L=>pips[L]=1); tot=ci.length; }
+    const alloc=ci.map(L=>[L,Math.floor(need*pips[L]/tot)]).sort((a,b)=>pips[b[0]]-pips[a[0]]);
+    let given=alloc.reduce((a,x)=>a+x[1],0);
+    for(let i=0;given<need;i=(i+1)%alloc.length){ alloc[i][1]++; given++; }
+    alloc.forEach(([L,q])=>{ if(q) B.basics[BASICNAME[L]]=(B.basics[BASICNAME[L]]||0)+q; });
+  }
+  bMsg(need+' Standardländer hinzugefügt, verteilt nach den Farbsymbolen im Deck.'); bRender(); bSave();
+}
+function deckText(){
+  const lines=['// Commander','1 '+B.cmd.name,'','// Deck'];
+  [...B.deck].sort((a,b)=>TORDER.indexOf(typeKey(getCard(a)))-TORDER.indexOf(typeKey(getCard(b)))||a.localeCompare(b)).forEach(n=>lines.push('1 '+n));
+  Object.entries(B.basics).forEach(([b,q])=>{ if(q>0) lines.push(q+' '+b); });
+  return lines.join('\n');
+}
+function setTab(t){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  $('#tabScan').classList.toggle('hidden',t!=='scan'); $('#tabBuild').classList.toggle('hidden',t!=='build');
+}
+let acTimer;
+function autocomplete(input,list){
+  input.addEventListener('input',()=>{
+    clearTimeout(acTimer); const q=input.value.trim(); if(q.length<2) return;
+    acTimer=setTimeout(async()=>{ try{ const r=await fetch('https://api.scryfall.com/cards/autocomplete?q='+encodeURIComponent(q)); const j=await r.json(); list.innerHTML=(j.data||[]).slice(0,12).map(n=>`<option value="${esc(n)}">`).join(''); }catch(_){} },250);
+  });
+}
+autocomplete($('#bCmd'),$('#bCmdList')); autocomplete($('#bAdd'),$('#bAddList'));
+document.addEventListener('toggle',e=>{
+  const d=e.target; if(!d.dataset||!d.dataset.k||!B.cmd) return;
+  if(d.open){ B.openSet.add(d.dataset.k); const box=d.querySelector('.sug'); if(box&&!box.innerHTML) box.innerHTML=sugHtml(d.dataset.k,bCats()); }
+  else B.openSet.delete(d.dataset.k);
+},true);
+document.addEventListener('click',async e=>{
+  const t=e.target;
+  const tab=t.closest('.tab'); if(tab){ setTab(tab.dataset.t); return; }
+  const add=t.closest('.add'); if(add){ const c=getCard(add.dataset.n); if(c) bAddCard(c); return; }
+  const rm=t.closest('.rm'); if(rm){ B.deck=B.deck.filter(n=>n!==rm.dataset.n); bRender(); bSave(); return; }
+  const bm=t.closest('.bm'); if(bm){ const b=bm.dataset.b; B.basics[b]=Math.max(0,(B.basics[b]||0)+(+bm.dataset.d)); bRender(); bSave(); return; }
+  if(t.closest('[data-act="fill"]')||t.id==='bFill'){ bFill(); return; }
+  if(t.id==='bLoad'){ const v=$('#bCmd').value.trim(); if(v) bLoad(v); return; }
+  if(t.id==='bResume'){ try{ const s=JSON.parse(localStorage.getItem('synscan-build')); bLoad(s.cmd,s); }catch(_){} return; }
+  if(t.id==='bClear'){ B.deck=[]; B.basics={}; bMsg('Deck geleert.'); bRender(); bSave(); return; }
+  if(t.id==='bCopy'){
+    const txt=deckText();
+    try{ await navigator.clipboard.writeText(txt); bMsg('Liste kopiert – du kannst sie in Moxfield oder Archidekt einfügen.'); $('#bExport').classList.add('hidden'); }
+    catch(_){ const ta=$('#bExport'); ta.value=txt; ta.classList.remove('hidden'); ta.select(); bMsg('Kopieren nicht erlaubt – markiere die Liste unten und kopiere sie selbst.'); }
+    return;
+  }
+  if(t.id==='bScan'){ $('#list').value=deckText(); setTab('scan'); $('#go').click(); return; }
+  if(t.id==='bAddBtn'){
+    const v=$('#bAdd').value.trim(); if(!v) return;
+    let c=getCard(v);
+    if(!c){ try{ const r=await fetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(v)); if(!r.ok) throw 0; c=putCard(await r.json()); }catch(_){ bMsg('Karte „'+v+'“ nicht gefunden.',true); return; } }
+    if(isBasic(c.name)){ B.basics[c.name]=(B.basics[c.name]||0)+1; bRender(); bSave(); }
+    else bAddCard(c);
+    $('#bAdd').value=''; return;
+  }
+});
+['bCmd','bAdd'].forEach(id=>$('#'+id).addEventListener('keydown',e=>{ if(e.key==='Enter') $(id==='bCmd'?'#bLoad':'#bAddBtn').click(); }));
+try{ const s=JSON.parse(localStorage.getItem('synscan-build')||'null'); if(s&&s.cmd){ const b=$('#bResume'); b.textContent='Weiterbauen: '+s.cmd+' ('+(1+s.deck.length+Object.values(s.basics||{}).reduce((a,x)=>a+x,0))+' Karten)'; b.classList.remove('hidden'); } }catch(_){}
+
+/* ---------- Großansicht ---------- */
+let Z={c:null,f:0};
+function zoomCard(n){ return S.cards.find(c=>c.name===n)||(typeof getCard==='function'&&getCard(n))||null; }
+function showZoom(c,f){
+  Z={c,f:f||0}; const src=(c.faces&&c.faces[Z.f])||c.img;
+  $('#lb').innerHTML=`<button class="close" aria-label="Schließen">×</button><img src="${esc(src)}" alt="${esc(c.name)}"><div class="lbname">${esc(c.name)}</div><div class="lbbar">${c.faces&&c.faces.length>1?'<button class="btn" data-act="flip">Umdrehen</button>':''}${c.uri?`<a href="${esc(c.uri)}" target="_blank" rel="noopener">Auf Scryfall öffnen</a>`:''}</div>`;
+  $('#lb').classList.remove('hidden');
+}
+document.addEventListener('click',e=>{
+  const lb=$('#lb');
+  if(!lb.classList.contains('hidden')){
+    if(e.target.closest('[data-act="flip"]')) showZoom(Z.c,(Z.f+1)%Z.c.faces.length);
+    else if(!e.target.closest('a')) lb.classList.add('hidden');
+    if(!e.target.closest('a')){ e.preventDefault(); e.stopPropagation(); }
+    return;
+  }
+  const z=e.target.closest('[data-z]'); if(!z) return;
+  const c=zoomCard(z.dataset.z); if(!c) return;
+  e.preventDefault(); e.stopPropagation(); showZoom(c);
+},true);
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#lb').classList.contains('hidden')){ $('#lb').classList.add('hidden'); e.stopImmediatePropagation(); } },true);
+
+/* ---------- Events ---------- */
+document.addEventListener('click',e=>{
+  const card=e.target.closest('.card,.p,.nm'); if(card&&card.dataset.i){ openCard(+card.dataset.i); return; }
+  const chip=e.target.closest('.chip'); if(chip){ S.filter=S.filter===chip.dataset.r?null:chip.dataset.r; applyFilter(); return; }
+  if(e.target.closest('.close')||e.target.id==='ov') closeSheet();
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
+$('#clr').addEventListener('click',()=>{ $('#list').value=''; $('#list').focus(); });
+$('#go').addEventListener('click',async()=>{
+  const txt=$('#list').value, st=$('#status');
+  try{ localStorage.setItem('synscan-list',txt); }catch(_){}
+  const entries=parse(txt); S.basics=entries.basics;
+  if(!entries.length){ st.textContent='Keine Karten erkannt.'; st.className='err'; return; }
+  $('#go').disabled=true;
+  try{
+    const {cards,missing}=await load(entries);
+    S.cards=cards; S.filter=null; analyze(cards);
+    st.textContent='Suche Combos und Durchschnittswerte …';
+    S.inc=[]; S.alm=[]; S.comboErr=''; S.avg=null; S.avgErr='';
+    const errMsg=e=>/failed to fetch|load failed|networkerror/i.test(e.message)?'keine Verbindung':e.message;
+    const [cbR,avR]=await Promise.allSettled([loadCombos(cards),loadAvg(cards)]);
+    if(cbR.status==='fulfilled'){ S.inc=cbR.value.inc; S.alm=cbR.value.alm; } else S.comboErr=errMsg(cbR.reason);
+    if(avR.status==='fulfilled') S.avg=avR.value; else S.avgErr=errMsg(avR.reason);
+    cards.forEach((c,i)=>c.combo=S.inc.some(cb=>cb.names.some(n=>findIdx(n)===i)));
+    render(missing);
+    st.textContent=`${cards.length} Karten analysiert, ${S.inc.length} Combos gefunden.`;
+    $('#out').scrollIntoView({behavior:'smooth'});
+  }catch(err){ st.textContent='Fehler: '+err.message+'. Läuft die Seite online (z. B. GitHub Pages)?'; st.className='err'; }
+  $('#go').disabled=false;
+});
+try{ const saved=localStorage.getItem('synscan-list'); if(saved) $('#list').value=saved; }catch(_){}
+}
+</script>
+</body>
+</html>
