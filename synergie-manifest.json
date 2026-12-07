@@ -1,0 +1,15 @@
+{
+  "name": "Synergie-Scanner",
+  "short_name": "Synergien",
+  "description": "Commander-Decks analysieren, Synergien und Combos finden, Decks bauen.",
+  "start_url": "./synergie-scanner.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111013",
+  "theme_color": "#111013",
+  "lang": "de",
+  "icons": [
+    { "src": "synergie-icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "synergie-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
